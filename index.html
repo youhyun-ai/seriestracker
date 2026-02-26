@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1117">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>PSC III Taipei 2026 — Tracker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f1117; color: #e0e0e0; padding: 16px; padding-bottom: 80px;
+    -webkit-text-size-adjust: 100%;
+  }
+  .header { text-align: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #2a2d35; }
+  .header h1 { font-size: 20px; color: #f5c542; letter-spacing: 1px; margin-bottom: 4px; }
+  .header .subtitle { font-size: 12px; color: #888; }
+  .stats-bar {
+    display: flex; justify-content: center; gap: 16px; margin: 10px 0 0; flex-wrap: wrap;
+  }
+  .stat { text-align: center; }
+  .stat .num { font-size: 18px; font-weight: 700; color: #f5c542; }
+  .stat .label { font-size: 9px; color: #777; text-transform: uppercase; letter-spacing: 1px; }
+
+  .tabs { display: flex; justify-content: center; gap: 6px; margin-bottom: 14px; }
+  .tab-btn {
+    background: #1a1d25; border: 1px solid #2a2d35; color: #888; padding: 10px 18px;
+    border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.2s;
+    -webkit-appearance: none; touch-action: manipulation;
+  }
+  .tab-btn:hover { border-color: #f5c54266; color: #ccc; }
+  .tab-btn.active { background: #252830; border-color: #f5c542; color: #f5c542; }
+
+  /* ===== CALENDAR VIEW ===== */
+  .calendar { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; max-width: 1500px; margin: 0 auto; }
+  .day-header { text-align: center; font-size: 14px; font-weight: 600; color: #777; text-transform: uppercase; letter-spacing: 1px; padding: 8px 0; }
+  .day {
+    background: #1a1d25; border-radius: 8px; min-height: 190px; padding: 10px;
+    border: 1px solid #2a2d35; transition: border-color 0.2s;
+  }
+  .day.empty { background: transparent; border: none; min-height: 0; }
+  .day.has-events { border-color: #f5c54233; }
+  .day-num { font-size: 16px; font-weight: 600; color: #555; margin-bottom: 6px; }
+  .day.has-events .day-num { color: #f5c542; }
+  .day-date { font-size: 12px; color: #444; }
+
+  .event-chip {
+    background: #252830; border-radius: 5px; padding: 6px 8px; margin-bottom: 4px;
+    border-left: 3px solid #f5c542; cursor: pointer; transition: all 0.2s; position: relative;
+  }
+  .event-chip:hover { background: #2e3140; transform: translateX(2px); }
+  .event-chip .ev-name { font-size: 12.5px; font-weight: 600; color: #ddd; line-height: 1.3; }
+  .event-chip .ev-meta { font-size: 11px; color: #888; margin-top: 2px; }
+  .event-chip .ev-buyin { color: #f5c542; font-weight: 600; }
+  .event-chip.shr { border-left-color: #e74c3c; }
+  .event-chip.hr { border-left-color: #e67e22; }
+  .event-chip.me { border-left-color: #3498db; }
+  .event-chip.bounty { border-left-color: #9b59b6; }
+  .event-chip.day2 { background: #1e2028; border-left-style: dashed; opacity: 0.7; }
+  .event-chip.day2 .ev-name { color: #999; }
+
+  .event-chip .tracked-badge {
+    position: absolute; top: 4px; right: 5px; font-size: 9.5px; padding: 2px 5px;
+    border-radius: 3px; font-weight: 600;
+  }
+  .tracked-badge.cashed { background: #27ae6033; color: #2ecc71; }
+  .tracked-badge.busted { background: #e74c3c22; color: #e74c3c; }
+  .tracked-badge.pending { background: #f5c54222; color: #f5c542; }
+
+  /* ===== LIST VIEW ===== */
+  .list-view { max-width: 1500px; margin: 0 auto; }
+  .list-day-group {
+    background: #15171e; padding: 8px 12px; font-weight: 700; color: #f5c542;
+    font-size: 13px; letter-spacing: 0.5px; border-radius: 4px; margin-top: 10px;
+  }
+  /* Desktop list: full grid */
+  .list-event {
+    display: grid; grid-template-columns: 70px 1fr 80px 70px 50px 60px 120px 100px 44px;
+    padding: 9px 12px; border-bottom: 1px solid #1e2028; cursor: pointer;
+    transition: background 0.15s; align-items: center; font-size: 12.5px;
+  }
+  .list-event:hover { background: #1a1d25; }
+  .list-event.day2-row { color: #666; font-style: italic; }
+  .list-event .buyin-cell { color: #f5c542; font-weight: 600; }
+  .list-header {
+    display: grid; grid-template-columns: 70px 1fr 80px 70px 50px 60px 120px 100px 44px;
+    padding: 6px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: #777; border-bottom: 2px solid #2a2d35;
+  }
+  .link-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 6px; background: #252830;
+    border: 1px solid #2a2d35; color: #888; font-size: 15px; cursor: pointer;
+    transition: all 0.2s; text-decoration: none;
+  }
+  .link-btn:hover { background: #2e3140; border-color: #f5c542; color: #f5c542; }
+  .list-event .result-pill {
+    font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; text-align: center;
+    display: inline-block;
+  }
+  .result-pill.cashed { background: #27ae6033; color: #2ecc71; }
+  .result-pill.busted { background: #e74c3c22; color: #e74c3c; }
+  .result-pill.pending { background: #f5c54222; color: #f5c542; }
+  .result-pill.none { color: #444; }
+
+  /* ===== MOBILE LIST: card layout ===== */
+  .mobile-card { display: none; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7); z-index: 100; justify-content: center; align-items: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #1a1d25; border: 1px solid #2a2d35; border-radius: 12px;
+    padding: 24px; width: 420px; max-width: 92vw; max-height: 90vh; overflow-y: auto; position: relative;
+  }
+  .modal h2 { color: #f5c542; font-size: 16px; margin-bottom: 4px; padding-right: 30px; }
+  .modal .modal-sub { color: #888; font-size: 12px; margin-bottom: 8px; }
+  .modal-link { font-size: 13px; color: #3498db; text-decoration: none; margin-bottom: 14px; display: inline-block; }
+  .modal-link:hover { color: #f5c542; }
+  .modal-close {
+    position: absolute; top: 12px; right: 16px; background: none; border: none;
+    color: #666; font-size: 24px; cursor: pointer; padding: 4px;
+  }
+  .modal-close:hover { color: #ccc; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; background: #252830; border: 1px solid #2a2d35; color: #e0e0e0;
+    padding: 10px 12px; border-radius: 6px; font-size: 16px; outline: none;
+    transition: border-color 0.2s; -webkit-appearance: none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: #f5c542;
+  }
+  .form-group textarea { resize: vertical; min-height: 60px; }
+  .form-row { display: flex; gap: 12px; }
+  .form-row .form-group { flex: 1; }
+  .btn-row { display: flex; gap: 8px; margin-top: 16px; }
+  .btn {
+    padding: 12px 16px; border-radius: 6px; border: none; font-size: 15px;
+    cursor: pointer; font-weight: 600; transition: all 0.2s; touch-action: manipulation;
+  }
+  .btn-primary { background: #f5c542; color: #0f1117; flex: 1; }
+  .btn-primary:hover { background: #f7d06b; }
+  .btn-danger { background: #e74c3c22; color: #e74c3c; border: 1px solid #e74c3c44; }
+  .btn-danger:hover { background: #e74c3c33; }
+
+  .export-bar {
+    display: flex; justify-content: center; gap: 8px; margin: 12px 0;
+  }
+  .export-btn {
+    background: #252830; border: 1px solid #2a2d35; color: #888; padding: 8px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 12px; touch-action: manipulation;
+  }
+  .export-btn:hover { border-color: #f5c54266; color: #ccc; }
+
+  .legend { display: flex; justify-content: center; gap: 14px; margin: 10px 0 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #888; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+  .legend-dot.dashed { border: 1.5px dashed #888; background: transparent; }
+
+  .summary-card {
+    background: #1a1d25; border: 1px solid #2a2d35; border-radius: 8px; padding: 16px;
+    max-width: 600px; margin: 16px auto;
+  }
+  .summary-card h3 { color: #f5c542; font-size: 15px; margin-bottom: 10px; }
+  .summary-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+  .summary-row .val { color: #f5c542; font-weight: 600; }
+
+  /* ===== MOBILE RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    body { padding: 12px; padding-bottom: 80px; }
+    .header h1 { font-size: 17px; }
+
+    /* Calendar: switch to single-column day list on mobile */
+    .calendar { grid-template-columns: 1fr; gap: 8px; }
+    .day-header { display: none; }
+    .day { min-height: auto; padding: 12px; }
+    .day.empty { display: none; }
+    .day-num { font-size: 15px; margin-bottom: 8px; }
+    .day-date { font-size: 11px; }
+    .event-chip { padding: 10px 12px; margin-bottom: 6px; }
+    .event-chip .ev-name { font-size: 14px; }
+    .event-chip .ev-meta { font-size: 12px; margin-top: 3px; }
+    .event-chip .tracked-badge { font-size: 10px; padding: 3px 6px; top: 8px; right: 8px; }
+
+    /* List view: hide desktop grid, show mobile cards */
+    .list-header { display: none; }
+    .list-event { display: none; }
+    .mobile-card { display: block; }
+
+    .m-card {
+      background: #1a1d25; border-radius: 8px; padding: 14px; margin-bottom: 6px;
+      border-left: 3px solid #f5c542; cursor: pointer; position: relative;
+    }
+    .m-card.shr { border-left-color: #e74c3c; }
+    .m-card.hr { border-left-color: #e67e22; }
+    .m-card.me { border-left-color: #3498db; }
+    .m-card.bounty { border-left-color: #9b59b6; }
+    .m-card.day2 { opacity: 0.7; border-left-style: dashed; }
+    .m-card-name { font-size: 15px; font-weight: 600; color: #ddd; margin-bottom: 4px; padding-right: 40px; }
+    .m-card-name.d2 { color: #888; font-style: italic; }
+    .m-card-meta { font-size: 12px; color: #888; display: flex; gap: 12px; flex-wrap: wrap; }
+    .m-card-meta .buyin { color: #f5c542; font-weight: 600; }
+    .m-card-actions { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+    .m-card .result-pill { font-size: 11px; padding: 3px 10px; border-radius: 10px; font-weight: 600; margin-top: 6px; display: inline-block; }
+    .m-link-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border-radius: 8px; background: #252830;
+      border: 1px solid #2a2d35; color: #888; font-size: 16px; text-decoration: none;
+    }
+
+    .legend { gap: 10px; }
+    .legend-item { font-size: 9px; }
+    .stats-bar { gap: 12px; }
+    .stat .num { font-size: 16px; }
+    .export-bar { flex-wrap: wrap; }
+  }
+
+  /* Small phones */
+  @media (max-width: 390px) {
+    .header h1 { font-size: 15px; }
+    .stats-bar { gap: 8px; }
+    .stat .num { font-size: 14px; }
+    .stat .label { font-size: 8px; }
+    .tab-btn { padding: 8px 14px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>PSC III TAIPEI 2026 — TRACKER</h1>
+  <div class="subtitle">Tap any event to log bullets & results</div>
+  <div class="stats-bar" id="statsBar"></div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('calendar')">Calendar</button>
+  <button class="tab-btn" onclick="switchTab('list')">List</button>
+  <button class="tab-btn" onclick="switchTab('summary')">Summary</button>
+</div>
+
+<div class="export-bar">
+  <button class="export-btn" onclick="exportData()">Export JSON</button>
+  <button class="export-btn" onclick="importData()">Import JSON</button>
+  <button class="export-btn" onclick="clearAllData()">Clear All Data</button>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#e74c3c"></div>SHR ($3K+)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e67e22"></div>HR ($1K-$3K)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3498db"></div>Championship ME</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#9b59b6"></div>Bounty</div>
+  <div class="legend-item"><div class="legend-dot dashed"></div>Day 2 / Final</div>
+</div>
+
+<div id="calendarView"></div>
+<div id="listView" style="display:none"></div>
+<div id="summaryView" style="display:none"></div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <h2 id="modalTitle"></h2>
+    <div class="modal-sub" id="modalSub"></div>
+    <a id="modalLink" class="modal-link" href="#" target="_blank" style="display:none;">&#x2197; View full structure on playersseries.com</a>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Bullets Fired</label>
+        <input type="number" id="fBullets" min="0" max="99" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label>Result</label>
+        <select id="fResult">
+          <option value="">-- Not played yet --</option>
+          <option value="cashed">Cashed</option>
+          <option value="busted">Busted</option>
+          <option value="pending">Still playing</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Finish Position</label>
+        <input type="text" id="fFinish" placeholder="e.g. 3rd / 12th">
+      </div>
+      <div class="form-group">
+        <label>Payout (USD)</label>
+        <input type="number" id="fPayout" min="0" step="0.01" placeholder="0" inputmode="decimal">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Notes</label>
+      <textarea id="fNotes" placeholder="Bad beat, key hands, reads..."></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger" onclick="clearEvent()">Clear</button>
+      <button class="btn btn-primary" onclick="saveEvent()">Save</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+// ==================== EVENT DATA ====================
+const EVENTS = [
+  {id:"6", date:"2026-02-26", dow:"Thu", dn:26, mo:"FEB", time:"4:00pm", name:"#6 Natural8 Open SHR", twd:"NT$50,000", usd:"$1,629", stack:"250K", lvl:"40 min", late:"Lvl 13 (Day 2)", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/6-natural8-open-super-high-roller-8-handed-no-limit-holdem-day-1-nt1500000-gtd/"},
+
+  {id:"6d2", date:"2026-02-27", dow:"Fri", dn:27, mo:"FEB", time:"12:00pm", name:"#6 Open SHR", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"hr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/6-natural8-open-super-high-roller-8-handed-no-limit-holdem-day-2-nt1500000-gtd/"},
+  {id:"12", date:"2026-02-27", dow:"Fri", dn:27, mo:"FEB", time:"2:00pm", name:"#12 Taenaatak HR Masters", twd:"NT$100,000", usd:"$3,258", stack:"250K", lvl:"40 min", late:"Lvl 9 @ 5:15pm", cat:"shr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/12-taenaatak-high-roller-masters-8-handed-no-limit-holdem-day-1-nt2500000-gtd/"},
+  {id:"14", date:"2026-02-27", dow:"Fri", dn:27, mo:"FEB", time:"4:00pm", name:"#14 Open High Roller", twd:"NT$33,000", usd:"$1,075", stack:"100K", lvl:"40 min", late:"Lvl 13 (Day 2)", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/14-natural8-open-high-roller-8-handed-no-limit-holdem-day-1-nt1000000-gtd/"},
+
+  {id:"12d2", date:"2026-02-28", dow:"Sat", dn:28, mo:"FEB", time:"12:00pm", name:"#12 Taenaatak HR", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"shr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/12-taenaatak-high-roller-masters-8-handed-no-limit-holdem-day-2-nt2500000-gtd/"},
+  {id:"14d2", date:"2026-02-28", dow:"Sat", dn:28, mo:"FEB", time:"12:00pm", name:"#14 Open HR", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"hr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/14-natural8-open-high-roller-8-handed-no-limit-holdem-day-2-nt1000000-gtd/"},
+  {id:"21", date:"2026-02-28", dow:"Sat", dn:28, mo:"FEB", time:"4:00pm", name:"#21 HR 6-Max", twd:"NT$60,000", usd:"$1,955", stack:"100K", lvl:"25 min", late:"Lvl 9 @ 7:50pm", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/21-high-roller-6-max-no-limit-holdem-nt1500000-gtd/"},
+
+  {id:"26a", date:"2026-03-01", dow:"Sun", dn:1, mo:"MAR", time:"12:00pm", name:"#26 Championship ME (A)", twd:"NT$33,000", usd:"$1,075", stack:"40K", lvl:"40 min", late:"Lvl 11 @ 7:25pm", cat:"me", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/26-ps-championship-main-event-no-limit-holdem-flight-a-nt20000000-gtd/"},
+  {id:"30", date:"2026-03-01", dow:"Sun", dn:1, mo:"MAR", time:"4:00pm", name:"#30 HR Bounty Quattro", twd:"NT$60,000", usd:"$1,955", stack:"100K", lvl:"40 min", late:"Lvl 13 (Day 2)", cat:"bounty", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/30-high-roller-bounty-quattro-8-handed-no-limit-holdem-nt54000-bounty-at-25-day-1-nt1500000-gtd/"},
+
+  {id:"30d2", date:"2026-03-02", dow:"Mon", dn:2, mo:"MAR", time:"12:00pm", name:"#30 HR Bounty Q.", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"bounty", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/30-high-roller-bounty-quattro-8-handed-no-limit-holdem-nt54000-bounty-at-25-day-2-nt1500000-gtd/"},
+  {id:"37", date:"2026-03-02", dow:"Mon", dn:2, mo:"MAR", time:"4:00pm", name:"#37 Superstar Challenge", twd:"NT$120,000", usd:"$3,910", stack:"250K", lvl:"40 min", late:"Lvl 13 (Day 2)", cat:"shr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/37-superstar-challenge-8-handed-no-limit-holdem-day-1-nt3000000-gtd/"},
+
+  {id:"37d2", date:"2026-03-03", dow:"Tue", dn:3, mo:"MAR", time:"12:00pm", name:"#37 Superstar Chall.", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"shr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/37-superstar-challenge-8-handed-no-limit-holdem-day-2-nt3000000-gtd/"},
+  {id:"45", date:"2026-03-03", dow:"Tue", dn:3, mo:"MAR", time:"4:00pm", name:"#45 Championship HR", twd:"NT$66,000", usd:"$2,150", stack:"100K", lvl:"40 min", late:"Lvl 13 (Day 2)", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/45-championship-high-roller-8-handed-no-limit-holdem-day-1-nt2000000-gtd/"},
+
+  {id:"45d2", date:"2026-03-04", dow:"Wed", dn:4, mo:"MAR", time:"12:00pm", name:"#45 Champ. HR", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"hr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/45-championship-high-roller-8-handed-no-limit-holdem-day-2-nt2000000-gtd/"},
+  {id:"50", date:"2026-03-04", dow:"Wed", dn:4, mo:"MAR", time:"2:00pm", name:"#50 HR Freezeout", twd:"NT$40,000", usd:"$1,303", stack:"100K", lvl:"30 min", late:"Lvl 11 @ 7:30pm", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/50-high-roller-freezeout-8-handed-no-limit-holdem-nt1000000-gtd/"},
+
+  {id:"26b", date:"2026-03-05", dow:"Thu", dn:5, mo:"MAR", time:"12:00pm", name:"#26 Championship ME (B)", twd:"NT$33,000", usd:"$1,075", stack:"40K", lvl:"40 min", late:"Lvl 11 @ 7:25pm", cat:"me", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/26-ps-championship-main-event-no-limit-holdem-flight-b-nt20000000-gtd/"},
+  {id:"59", date:"2026-03-05", dow:"Thu", dn:5, mo:"MAR", time:"4:00pm", name:"#59 Championship SHR", twd:"NT$100,000", usd:"$3,258", stack:"250K", lvl:"40 min", late:"Lvl 13 (Day 2)", cat:"shr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/59-championship-super-high-roller-8-handed-no-limit-holdem-day-1-nt3000000-gtd/"},
+
+  {id:"26cd", date:"2026-03-06", dow:"Fri", dn:6, mo:"MAR", time:"11a/5p", name:"#26 ME (C/D)", twd:"NT$33,000", usd:"$1,075", stack:"40K", lvl:"40/30 min", late:"Lvl 11 @ 6:25p/10:30p", cat:"me", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/26-ps-championship-main-event-no-limit-holdem-flight-c-nt20000000-gtd/"},
+  {id:"59d2", date:"2026-03-06", dow:"Fri", dn:6, mo:"MAR", time:"12:00pm", name:"#59 Champ. SHR", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"shr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/59-championship-super-high-roller-8-handed-no-limit-holdem-day-2-nt3000000-gtd/"},
+  {id:"67", date:"2026-03-06", dow:"Fri", dn:6, mo:"MAR", time:"4:00pm", name:"#67 MB High Roller", twd:"NT$50,000", usd:"$1,629", stack:"100K", lvl:"30 min", late:"Lvl 11 @ 9:30pm", cat:"bounty", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/67-mystery-bounty-high-roller-8-handed-no-limit-holdem-nt1500000-gtd/"},
+
+  {id:"26ef", date:"2026-03-07", dow:"Sat", dn:7, mo:"MAR", time:"11a/6p", name:"#26 ME (E/F)", twd:"NT$33,000", usd:"$1,075", stack:"40K", lvl:"40/20 min", late:"Lvl 11 @ 6:25p/9:50p", cat:"me", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/26-ps-championship-main-event-no-limit-holdem-flight-e-nt20000000-gtd/"},
+  {id:"67d2", date:"2026-03-07", dow:"Sat", dn:7, mo:"MAR", time:"12:00pm", name:"#67 MB HR", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"bounty", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/67-mystery-bounty-high-roller-8-handed-no-limit-holdem-day-2-nt1500000-gtd/"},
+  {id:"73", date:"2026-03-07", dow:"Sat", dn:7, mo:"MAR", time:"1:00pm", name:"#73 HR Big Bounty", twd:"NT$40,000", usd:"$1,303", stack:"100K", lvl:"30 min", late:"Lvl 11 @ 6:30pm", cat:"bounty", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/73-high-roller-big-bounty-8-handed-no-limit-holdem-nt40000-bounty-at-50-nt1000000-gtd/"},
+  {id:"76", date:"2026-03-07", dow:"Sat", dn:7, mo:"MAR", time:"7:00pm", name:"#76 HR Turbo", twd:"NT$33,000", usd:"$1,075", stack:"100K", lvl:"15 min", late:"Lvl 11 @ 9:15pm", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/76-high-roller-turbo-8-handed-no-limit-holdem-nt1000000-gtd/"},
+
+  {id:"26d2", date:"2026-03-08", dow:"Sun", dn:8, mo:"MAR", time:"11:00am", name:"#26 Championship ME", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"me", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/26-ps-championship-main-event-no-limit-holdem-day-2-nt20000000-gtd/"},
+  {id:"82", date:"2026-03-08", dow:"Sun", dn:8, mo:"MAR", time:"4:00pm", name:"#82 HR Megastack", twd:"NT$50,000", usd:"$1,629", stack:"150K", lvl:"40 min", late:"Start of Day 2", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/82-high-roller-megastack-8-handed-no-limit-holdem-day-1-nt1000000-gtd/"},
+
+  {id:"26d3", date:"2026-03-09", dow:"Mon", dn:9, mo:"MAR", time:"12:00pm", name:"#26 Championship ME", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"me", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/26-ps-championship-main-event-no-limit-holdem-day-3-nt20000000-gtd/"},
+  {id:"82d2", date:"2026-03-09", dow:"Mon", dn:9, mo:"MAR", time:"12:00pm", name:"#82 HR Megastack", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"hr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/82-high-roller-megastack-8-handed-no-limit-holdem-day-2-nt1000000-gtd/"},
+  {id:"90", date:"2026-03-09", dow:"Mon", dn:9, mo:"MAR", time:"2:00pm", name:"#90 HR Double Stack", twd:"NT$60,000", usd:"$1,955", stack:"200K", lvl:"30 min", late:"Lvl 13 @ 8:45pm", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/90-high-roller-double-stack-8-handed-no-limit-holdem-day-1-nt1500000-gtd/"},
+
+  {id:"90d2", date:"2026-03-10", dow:"Tue", dn:10, mo:"MAR", time:"12:00pm", name:"#90 HR Dbl Stack", twd:"", usd:"", stack:"", lvl:"", late:"", cat:"hr", d2:true, url:"https://playersseries.com/events/psc3-taipei-2026/90-high-roller-double-stack-8-handed-no-limit-holdem-day-2-nt1500000-gtd/"},
+  {id:"95", date:"2026-03-10", dow:"Tue", dn:10, mo:"MAR", time:"1:00pm", name:"#95 HR Last Chance", twd:"NT$40,000", usd:"$1,303", stack:"100K", lvl:"30 min", late:"Lvl 11 @ 6:30pm", cat:"hr", d2:false, url:"https://playersseries.com/events/psc3-taipei-2026/95-high-roller-last-chance-8-handed-no-limit-holdem-nt1000000-gtd/"},
+];
+
+const DATES_ORDER = [
+  {date:"2026-02-26", label:"THURSDAY, FEBRUARY 26", dn:26, mo:"FEB"},
+  {date:"2026-02-27", label:"FRIDAY, FEBRUARY 27", dn:27, mo:"FEB"},
+  {date:"2026-02-28", label:"SATURDAY, FEBRUARY 28", dn:28, mo:"FEB"},
+  {date:"2026-03-01", label:"SUNDAY, MARCH 1", dn:1, mo:"MAR"},
+  {date:"2026-03-02", label:"MONDAY, MARCH 2", dn:2, mo:"MAR"},
+  {date:"2026-03-03", label:"TUESDAY, MARCH 3", dn:3, mo:"MAR"},
+  {date:"2026-03-04", label:"WEDNESDAY, MARCH 4", dn:4, mo:"MAR"},
+  {date:"2026-03-05", label:"THURSDAY, MARCH 5", dn:5, mo:"MAR"},
+  {date:"2026-03-06", label:"FRIDAY, MARCH 6", dn:6, mo:"MAR"},
+  {date:"2026-03-07", label:"SATURDAY, MARCH 7", dn:7, mo:"MAR"},
+  {date:"2026-03-08", label:"SUNDAY, MARCH 8", dn:8, mo:"MAR"},
+  {date:"2026-03-09", label:"MONDAY, MARCH 9", dn:9, mo:"MAR"},
+  {date:"2026-03-10", label:"TUESDAY, MARCH 10", dn:10, mo:"MAR"},
+];
+
+// ==================== DATA STORE ====================
+const STORAGE_KEY = "psc3_tracker_data";
+let trackerData = {};
+
+function loadData() {
+  try { trackerData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e) { trackerData = {}; }
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(trackerData));
+}
+function getEventData(id) {
+  return trackerData[id] || { bullets: 0, result: "", finish: "", payout: 0, notes: "" };
+}
+
+// ==================== RENDER ====================
+let currentTab = "calendar";
+let currentEventId = null;
+const isMobile = () => window.innerWidth <= 768;
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase() === tab));
+  document.getElementById('calendarView').style.display = tab === 'calendar' ? '' : 'none';
+  document.getElementById('listView').style.display = tab === 'list' ? '' : 'none';
+  document.getElementById('summaryView').style.display = tab === 'summary' ? '' : 'none';
+  if (tab === 'summary') renderSummary();
+}
+
+function badgeHTML(id) {
+  const d = getEventData(id);
+  if (!d.result) return '';
+  const labels = { cashed: 'CASHED', busted: 'BUSTED', pending: 'LIVE' };
+  return `<span class="tracked-badge ${d.result}">${labels[d.result] || ''}</span>`;
+}
+
+function renderCalendar() {
+  const cal = document.getElementById('calendarView');
+  let h = '<div class="calendar">';
+
+  if (!isMobile()) {
+    ['Thu','Fri','Sat','Sun','Mon','Tue','Wed'].forEach(d => h += `<div class="day-header">${d}</div>`);
+  }
+
+  const weeks = isMobile()
+    ? [DATES_ORDER]
+    : [DATES_ORDER.slice(0, 7), [...DATES_ORDER.slice(7), null]];
+
+  weeks.forEach(week => {
+    week.forEach(dayInfo => {
+      if (!dayInfo) { h += '<div class="day empty"></div>'; return; }
+      const dayEvents = EVENTS.filter(e => e.date === dayInfo.date);
+      const hasEv = dayEvents.length > 0;
+      if (isMobile() && !hasEv) return;
+      h += `<div class="day ${hasEv ? 'has-events' : ''}">`;
+      const dayLabel = isMobile() ? `${dayInfo.dn} ${dayInfo.mo} · ${dayInfo.date.slice(0,4)}` : `${dayInfo.dn} <span class="day-date">${dayInfo.mo}</span>`;
+      h += `<div class="day-num">${dayLabel}</div>`;
+      dayEvents.forEach(ev => {
+        const cls = `event-chip ${ev.cat} ${ev.d2 ? 'day2' : ''}`;
+        h += `<div class="${cls}" onclick="openModal('${ev.id}')">`;
+        h += badgeHTML(ev.id);
+        let nm = ev.name;
+        if (ev.d2) nm += ' [D2]';
+        h += `<div class="ev-name">${nm}</div>`;
+        let meta = ev.time;
+        if (ev.usd) meta += ` · <span class="ev-buyin">${ev.usd}</span>`;
+        const d = getEventData(ev.id);
+        if (d.bullets > 0) meta += ` · ${d.bullets}x`;
+        h += `<div class="ev-meta">${meta}</div>`;
+        h += '</div>';
+      });
+      h += '</div>';
+    });
+  });
+  h += '</div>';
+  cal.innerHTML = h;
+}
+
+function renderList() {
+  const list = document.getElementById('listView');
+  let h = '<div class="list-view">';
+
+  // Desktop header
+  h += '<div class="list-header"><div>Time</div><div>Event</div><div>Buy-in</div><div>~USD</div><div>Stack</div><div>Levels</div><div>Late Reg</div><div>Tracking</div><div>Info</div></div>';
+
+  DATES_ORDER.forEach(dayInfo => {
+    const dayEvents = EVENTS.filter(e => e.date === dayInfo.date);
+    if (dayEvents.length === 0) return;
+    h += `<div class="list-day-group">${dayInfo.label}</div>`;
+
+    dayEvents.forEach(ev => {
+      const linkHTML = ev.url ? `<a class="link-btn" href="${ev.url}" target="_blank" title="View structure" onclick="event.stopPropagation()">&#x2197;</a>` : '';
+      const mLinkHTML = ev.url ? `<a class="m-link-btn" href="${ev.url}" target="_blank" onclick="event.stopPropagation()">&#x2197;</a>` : '';
+
+      // Desktop row
+      if (ev.d2) {
+        h += `<div class="list-event day2-row" onclick="openModal('${ev.id}')">`;
+        h += `<div>${ev.time}</div><div>${ev.name} [D2/Final]</div>`;
+        h += `<div>—</div><div>—</div><div>—</div><div>—</div><div>—</div><div></div><div>${linkHTML}</div>`;
+        h += '</div>';
+      } else {
+        const d = getEventData(ev.id);
+        let trackHTML = '<span class="result-pill none">—</span>';
+        if (d.result === 'cashed') trackHTML = `<span class="result-pill cashed">${d.bullets}x · $${d.payout || 0}</span>`;
+        else if (d.result === 'busted') trackHTML = `<span class="result-pill busted">${d.bullets}x · Bust</span>`;
+        else if (d.result === 'pending') trackHTML = `<span class="result-pill pending">${d.bullets}x · Live</span>`;
+        else if (d.bullets > 0) trackHTML = `<span class="result-pill pending">${d.bullets}x</span>`;
+
+        h += `<div class="list-event" onclick="openModal('${ev.id}')">`;
+        h += `<div>${ev.time}</div><div>${ev.name}</div><div>${ev.twd}</div>`;
+        h += `<div class="buyin-cell">${ev.usd}</div><div>${ev.stack}</div><div>${ev.lvl}</div>`;
+        h += `<div>${ev.late}</div><div>${trackHTML}</div><div>${linkHTML}</div>`;
+        h += '</div>';
+      }
+
+      // Mobile card
+      h += `<div class="mobile-card">`;
+      h += `<div class="m-card ${ev.cat} ${ev.d2 ? 'day2' : ''}" onclick="openModal('${ev.id}')">`;
+      h += `<div class="m-card-actions">${mLinkHTML}</div>`;
+      h += `<div class="m-card-name ${ev.d2 ? 'd2' : ''}">${ev.name}${ev.d2 ? ' [D2/Final]' : ''}</div>`;
+      h += `<div class="m-card-meta">`;
+      h += `<span>${ev.time}</span>`;
+      if (ev.usd) h += `<span class="buyin">${ev.usd}</span>`;
+      if (ev.stack) h += `<span>${ev.stack}</span>`;
+      if (ev.lvl) h += `<span>${ev.lvl}</span>`;
+      h += `</div>`;
+      if (ev.late && !ev.d2) h += `<div class="m-card-meta" style="margin-top:2px"><span>Late reg: ${ev.late}</span></div>`;
+      if (!ev.d2) {
+        const d = getEventData(ev.id);
+        if (d.result === 'cashed') h += `<span class="result-pill cashed">${d.bullets}x · $${d.payout || 0}</span>`;
+        else if (d.result === 'busted') h += `<span class="result-pill busted">${d.bullets}x · Bust</span>`;
+        else if (d.result === 'pending') h += `<span class="result-pill pending">${d.bullets}x · Live</span>`;
+        else if (d.bullets > 0) h += `<span class="result-pill pending">${d.bullets}x</span>`;
+      }
+      h += `</div></div>`;
+    });
+  });
+  h += '</div>';
+  list.innerHTML = h;
+}
+
+function renderSummary() {
+  const day1Events = EVENTS.filter(e => !e.d2);
+  let totalBullets = 0, totalInvested = 0, totalPayout = 0, cashes = 0, busts = 0, played = 0;
+
+  day1Events.forEach(ev => {
+    const d = getEventData(ev.id);
+    if (d.bullets > 0) {
+      played++;
+      totalBullets += d.bullets;
+      const usdNum = parseFloat(ev.usd.replace(/[^0-9.]/g, '')) || 0;
+      totalInvested += d.bullets * usdNum;
+    }
+    if (d.result === 'cashed') { cashes++; totalPayout += parseFloat(d.payout) || 0; }
+    if (d.result === 'busted') busts++;
+  });
+
+  const roi = totalInvested > 0 ? (((totalPayout - totalInvested) / totalInvested) * 100).toFixed(1) : '0.0';
+  const net = totalPayout - totalInvested;
+
+  let h = '<div class="summary-card"><h3>Trip Summary</h3>';
+  h += `<div class="summary-row"><div>Events played</div><div class="val">${played} / ${day1Events.length}</div></div>`;
+  h += `<div class="summary-row"><div>Total bullets</div><div class="val">${totalBullets}</div></div>`;
+  h += `<div class="summary-row"><div>Total invested</div><div class="val">$${totalInvested.toLocaleString()}</div></div>`;
+  h += `<div class="summary-row"><div>Total payouts</div><div class="val">$${totalPayout.toLocaleString()}</div></div>`;
+  h += `<div class="summary-row"><div>Net P&L</div><div class="val" style="color:${net >= 0 ? '#2ecc71' : '#e74c3c'}">$${net.toLocaleString()}</div></div>`;
+  h += `<div class="summary-row"><div>ROI</div><div class="val" style="color:${parseFloat(roi) >= 0 ? '#2ecc71' : '#e74c3c'}">${roi}%</div></div>`;
+  h += `<div class="summary-row"><div>Cashes / Busts</div><div class="val">${cashes} / ${busts}</div></div>`;
+  h += `<div class="summary-row"><div>ITM rate</div><div class="val">${played > 0 ? ((cashes/played)*100).toFixed(0) : 0}%</div></div>`;
+  h += '</div>';
+
+  h += '<div class="summary-card"><h3>Event Breakdown</h3>';
+  day1Events.forEach(ev => {
+    const d = getEventData(ev.id);
+    if (d.bullets > 0) {
+      const usdNum = parseFloat(ev.usd.replace(/[^0-9.]/g, '')) || 0;
+      const cost = d.bullets * usdNum;
+      const pay = parseFloat(d.payout) || 0;
+      const evNet = pay - cost;
+      let status = d.result === 'cashed' ? '💰' : d.result === 'busted' ? '❌' : d.result === 'pending' ? '🔴' : '—';
+      h += `<div class="summary-row"><div>${status} ${ev.name} (${d.bullets}x)</div><div class="val" style="color:${evNet >= 0 ? '#2ecc71' : '#e74c3c'}">$${evNet.toLocaleString()}</div></div>`;
+    }
+  });
+  h += '</div>';
+  document.getElementById('summaryView').innerHTML = h;
+}
+
+function renderStats() {
+  const day1Events = EVENTS.filter(e => !e.d2);
+  let played = 0, totalBullets = 0, totalInvested = 0, totalPayout = 0;
+  day1Events.forEach(ev => {
+    const d = getEventData(ev.id);
+    if (d.bullets > 0) {
+      played++;
+      totalBullets += d.bullets;
+      totalInvested += d.bullets * (parseFloat(ev.usd.replace(/[^0-9.]/g, '')) || 0);
+      totalPayout += parseFloat(d.payout) || 0;
+    }
+  });
+  const net = totalPayout - totalInvested;
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat"><div class="num">${played}/${day1Events.length}</div><div class="label">Events</div></div>
+    <div class="stat"><div class="num">${totalBullets}</div><div class="label">Bullets</div></div>
+    <div class="stat"><div class="num">$${totalInvested.toLocaleString()}</div><div class="label">Invested</div></div>
+    <div class="stat"><div class="num">$${totalPayout.toLocaleString()}</div><div class="label">Payouts</div></div>
+    <div class="stat"><div class="num" style="color:${net >= 0 ? '#2ecc71' : '#e74c3c'}">$${net.toLocaleString()}</div><div class="label">Net P&L</div></div>
+  `;
+}
+
+function renderAll() {
+  renderStats();
+  renderCalendar();
+  renderList();
+  if (currentTab === 'summary') renderSummary();
+}
+
+// ==================== MODAL ====================
+function openModal(id) {
+  currentEventId = id;
+  const ev = EVENTS.find(e => e.id === id);
+  const d = getEventData(id);
+  document.getElementById('modalTitle').textContent = ev.name + (ev.d2 ? ' [Day 2/Final]' : '');
+  document.getElementById('modalSub').textContent = ev.d2
+    ? `${ev.date} · ${ev.time}`
+    : `${ev.date} · ${ev.time} · ${ev.usd} · ${ev.stack} · ${ev.lvl}`;
+  const mLink = document.getElementById('modalLink');
+  if (ev.url) { mLink.href = ev.url; mLink.style.display = 'inline-block'; }
+  else { mLink.style.display = 'none'; }
+  document.getElementById('fBullets').value = d.bullets || '';
+  document.getElementById('fResult').value = d.result || '';
+  document.getElementById('fFinish').value = d.finish || '';
+  document.getElementById('fPayout').value = d.payout || '';
+  document.getElementById('fNotes').value = d.notes || '';
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  currentEventId = null;
+}
+
+function saveEvent() {
+  if (!currentEventId) return;
+  trackerData[currentEventId] = {
+    bullets: parseInt(document.getElementById('fBullets').value) || 0,
+    result: document.getElementById('fResult').value,
+    finish: document.getElementById('fFinish').value,
+    payout: parseFloat(document.getElementById('fPayout').value) || 0,
+    notes: document.getElementById('fNotes').value,
+  };
+  saveData();
+  closeModal();
+  renderAll();
+}
+
+function clearEvent() {
+  if (!currentEventId) return;
+  delete trackerData[currentEventId];
+  saveData();
+  closeModal();
+  renderAll();
+}
+
+// ==================== EXPORT / IMPORT ====================
+function exportData() {
+  const blob = new Blob([JSON.stringify(trackerData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'psc3_tracker_data.json';
+  a.click();
+}
+function importData() {
+  document.getElementById('importFile').click();
+}
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      trackerData = JSON.parse(ev.target.result);
+      saveData();
+      renderAll();
+      alert('Data imported successfully!');
+    } catch(err) { alert('Invalid JSON file.'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+function clearAllData() {
+  if (confirm('Clear ALL tracking data? This cannot be undone.')) {
+    trackerData = {};
+    saveData();
+    renderAll();
+  }
+}
+
+// Close modal on overlay click
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+// Re-render on orientation change
+window.addEventListener('resize', () => { renderAll(); });
+
+// ==================== SERVICE WORKER ====================
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ==================== INIT ====================
+loadData();
+renderAll();
+</script>
+
+</body>
+</html>
